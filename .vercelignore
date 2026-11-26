@@ -1,0 +1,11 @@
+.venv/
+tests/
+artifacts/mnist_cnn.keras
+model.py
+src/train.py
+requirements-train.txt
+Dockerfile
+.dockerignore
+README.md
+__pycache__/
+.pytest_cache/

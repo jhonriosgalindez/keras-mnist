@@ -15,6 +15,7 @@ from tensorflow.keras import Sequential, callbacks, datasets, layers, optimizers
 
 ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
 MODEL_PATH = ARTIFACTS_DIR / "mnist_cnn.keras"
+WEIGHTS_PATH = ARTIFACTS_DIR / "mnist_cnn_weights.npz"
 METRICS_PATH = ARTIFACTS_DIR / "metrics.json"
 
 
@@ -102,6 +103,32 @@ def train_and_evaluate(epochs: int = 8, batch_size: int = 256) -> dict:
         )
 
     model.save(MODEL_PATH)
+
+    c1_w, c1_b = model.layers[1].get_weights()
+    bn1_g, bn1_b, bn1_m, bn1_v = model.layers[2].get_weights()
+    c2_w, c2_b = model.layers[4].get_weights()
+    bn2_g, bn2_b, bn2_m, bn2_v = model.layers[5].get_weights()
+    d1_w, d1_b = model.layers[9].get_weights()
+    d2_w, d2_b = model.layers[11].get_weights()
+    np.savez_compressed(
+        WEIGHTS_PATH,
+        c1_w=c1_w,
+        c1_b=c1_b,
+        bn1_g=bn1_g,
+        bn1_b=bn1_b,
+        bn1_m=bn1_m,
+        bn1_v=bn1_v,
+        c2_w=c2_w,
+        c2_b=c2_b,
+        bn2_g=bn2_g,
+        bn2_b=bn2_b,
+        bn2_m=bn2_m,
+        bn2_v=bn2_v,
+        d1_w=d1_w,
+        d1_b=d1_b,
+        d2_w=d2_w,
+        d2_b=d2_b,
+    )
 
     metrics = {
         "model_name": "MNIST CNN (BatchNorm + Augmentation)",

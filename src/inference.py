@@ -1,16 +1,13 @@
-"""Model loading and low-latency inference service."""
+"""Model loading and low-latency NumPy inference service."""
 
 from __future__ import annotations
 
 import json
-import os
 import time
 from pathlib import Path
 
-os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
-
 import numpy as np
-import tensorflow as tf
+from numpy.lib.stride_tricks import sliding_window_view
 from PIL import Image
 
 from src.preprocess import (
@@ -20,12 +17,45 @@ from src.preprocess import (
 )
 
 ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
-DEFAULT_MODEL_PATH = ARTIFACTS_DIR / "mnist_cnn.keras"
+DEFAULT_MODEL_PATH = ARTIFACTS_DIR / "mnist_cnn_weights.npz"
 DEFAULT_METRICS_PATH = ARTIFACTS_DIR / "metrics.json"
 
 
+def _conv2d_relu(x: np.ndarray, w: np.ndarray, b: np.ndarray) -> np.ndarray:
+    kh, kw = w.shape[:2]
+    windows = sliding_window_view(x, (kh, kw), axis=(1, 2))
+    out = np.einsum("nhwcij,ijco->nhwo", windows, w, optimize=True) + b
+    return np.maximum(out, 0.0)
+
+
+def _batch_norm(
+    x: np.ndarray,
+    gamma: np.ndarray,
+    beta: np.ndarray,
+    mean: np.ndarray,
+    var: np.ndarray,
+    eps: float = 1e-3,
+) -> np.ndarray:
+    scale = gamma / np.sqrt(var + eps)
+    offset = beta - mean * scale
+    return x * scale + offset
+
+
+def _max_pool2d(x: np.ndarray) -> np.ndarray:
+    n, h, w, c = x.shape
+    h2 = (h // 2) * 2
+    w2 = (w // 2) * 2
+    return x[:, :h2, :w2, :].reshape(n, h // 2, 2, w // 2, 2, c).max(axis=(2, 4))
+
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    shifted = logits - np.max(logits, axis=1, keepdims=True)
+    exp = np.exp(shifted)
+    return exp / np.sum(exp, axis=1, keepdims=True)
+
+
 class DigitClassifier:
-    """Loads the trained Keras CNN and serves predictions with warm-up."""
+    """Loads exported CNN weights and serves low-latency NumPy predictions."""
 
     def __init__(
         self,
@@ -34,32 +64,50 @@ class DigitClassifier:
     ) -> None:
         self.model_path = Path(model_path)
         self.metrics_path = Path(metrics_path)
-        self.model: tf.keras.Model | None = None
+        self.weights: dict[str, np.ndarray] | None = None
         self.metrics: dict = {}
 
     def load(self) -> None:
-        """Load the serialized Keras model and warm up the inference graph."""
+        """Load serialized NumPy weights and model metrics."""
         if not self.model_path.exists():
             raise FileNotFoundError(
-                f"Model file not found at {self.model_path}. "
+                f"Weights file not found at {self.model_path}. "
                 "Run `python -m src.train` first."
             )
 
-        self.model = tf.keras.models.load_model(self.model_path)
-        # Warm-up call so the first HTTP request does not pay graph-tracing latency
-        dummy = np.zeros((1, 28, 28, 1), dtype=np.float32)
-        self.model.predict(dummy, verbose=0)
+        with np.load(self.model_path) as data:
+            self.weights = {k: data[k].astype(np.float32) for k in data.files}
+
+        # Warm-up call
+        self._forward(np.zeros((1, 28, 28, 1), dtype=np.float32))
 
         if self.metrics_path.exists():
             self.metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
 
     @property
     def is_ready(self) -> bool:
-        return self.model is not None
+        return self.weights is not None
+
+    def _forward(self, batch: np.ndarray) -> np.ndarray:
+        if self.weights is None:
+            raise RuntimeError("Model weights are not loaded.")
+
+        w = self.weights
+        x = _conv2d_relu(batch, w["c1_w"], w["c1_b"])
+        x = _batch_norm(x, w["bn1_g"], w["bn1_b"], w["bn1_m"], w["bn1_v"])
+        x = _max_pool2d(x)
+
+        x = _conv2d_relu(x, w["c2_w"], w["c2_b"])
+        x = _batch_norm(x, w["bn2_g"], w["bn2_b"], w["bn2_m"], w["bn2_v"])
+        x = _max_pool2d(x)
+
+        x = x.reshape(x.shape[0], -1)
+        x = np.maximum(x @ w["d1_w"] + w["d1_b"], 0.0)
+        return _softmax(x @ w["d2_w"] + w["d2_b"]).astype(float)
 
     def predict(self, image: Image.Image) -> dict:
         """Preprocess a PIL image and return predicted digit, probabilities, and latency."""
-        if self.model is None:
+        if self.weights is None:
             raise RuntimeError("Model is not loaded.")
 
         start = time.perf_counter()
@@ -76,7 +124,7 @@ class DigitClassifier:
                 "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
             }
 
-        probs = self.model.predict(tensor, verbose=0)[0].astype(float)
+        probs = self._forward(tensor)[0]
         digit = int(np.argmax(probs))
         confidence = float(probs[digit])
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
@@ -92,7 +140,7 @@ class DigitClassifier:
 
     def predict_number(self, image: Image.Image) -> dict:
         """Segment a multi-digit PIL image and return the recognized integer and per-digit details."""
-        if self.model is None:
+        if self.weights is None:
             raise RuntimeError("Model is not loaded.")
 
         start = time.perf_counter()
@@ -106,8 +154,7 @@ class DigitClassifier:
                 "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
             }
 
-        batch = np.vstack(tensors)
-        all_probs = self.model.predict(batch, verbose=0).astype(float)
+        all_probs = self._forward(np.vstack(tensors))
 
         digits_info: list[dict] = []
         for tensor, probs in zip(tensors, all_probs):
