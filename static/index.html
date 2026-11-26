@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MNIST AI — Clasificador de dígitos</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="brand">MNIST</a>
+      <div class="nav-links">
+        <a href="/" class="nav-item active">Clasificador</a>
+        <a href="/education" class="nav-item">Educación</a>
+        <a href="/maths" class="nav-item">Matemáticas</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Clasificador de dígitos MNIST</h1>
+        <p class="subtitle">
+          Esta vista presenta la aplicación directa del modelo predictivo: dibuja un dígito del <strong>0 al 9</strong> o sube una imagen para analizar su predicción en tiempo real.
+          También puedes explorar <a href="/education" class="subtitle-link">Educación</a> para practicar el trazo guiado de cada número o <a href="/maths" class="subtitle-link">Matemáticas</a> para resolver operaciones escribiendo el resultado a mano.
+        </p>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Panel izquierdo: Lienzo -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Lienzo de entrada</h2>
+          <label class="toggle">
+            <input type="checkbox" id="auto-predict" checked />
+            <span>Auto-predecir</span>
+          </label>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="draw-canvas" width="280" height="280"></canvas>
+          <div class="canvas-hint" id="canvas-hint">Dibuja aquí (0–9)</div>
+        </div>
+
+        <div class="controls">
+          <div class="brush-control">
+            <label for="brush-size">Grosor: <span id="brush-value">18</span>px</label>
+            <input type="range" id="brush-size" min="8" max="32" value="18" />
+          </div>
+
+          <div class="button-row">
+            <button type="button" class="btn btn-secondary" id="undo-btn">Deshacer</button>
+            <button type="button" class="btn btn-secondary" id="clear-btn">Limpiar</button>
+          </div>
+
+          <div class="upload-row">
+            <label for="file-input" class="upload-label">
+              <span>Subir imagen (PNG / JPG)</span>
+              <input type="file" id="file-input" accept="image/*" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel derecho: Resultados -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Predicción del modelo</h2>
+          <span class="latency" id="latency-badge">— ms</span>
+        </div>
+
+        <div class="prediction-hero">
+          <div class="digit-box">
+            <span class="digit-label">Dígito</span>
+            <span class="digit-value" id="predicted-digit">—</span>
+            <span class="confidence-pill" id="confidence-text">Esperando trazo</span>
+          </div>
+
+          <div class="preview-box">
+            <span class="digit-label">Entrada 28×28</span>
+            <img id="processed-preview" alt="Vista procesada 28x28" />
+          </div>
+        </div>
+
+        <div class="probs-section">
+          <h3>Distribución de probabilidades</h3>
+          <div id="prob-bars" class="prob-bars"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Métricas del modelo -->
+    <section class="card metrics-card">
+      <div class="card-header">
+        <h2>Métricas de evaluación (test set — 10,000 imágenes)</h2>
+        <span class="model-tag" id="model-name">Cargando...</span>
+      </div>
+      <div class="metrics-grid" id="metrics-grid">
+        <div class="metric-item">
+          <span class="metric-label">Exactitud en Test</span>
+          <span class="metric-val" id="metric-test-acc">—</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Exactitud en Validación</span>
+          <span class="metric-val" id="metric-val-acc">—</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Pérdida en Test</span>
+          <span class="metric-val" id="metric-test-loss">—</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Parámetros</span>
+          <span class="metric-val" id="metric-params">—</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

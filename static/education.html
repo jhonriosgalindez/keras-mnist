@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aprende los números — MNIST</title>
+  <link rel="stylesheet" href="/static/education.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="brand">MNIST</a>
+      <div class="nav-links">
+        <a href="/" class="nav-item">Clasificador</a>
+        <a href="/education" class="nav-item active">Educación</a>
+        <a href="/maths" class="nav-item">Matemáticas</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Aprende los números</h1>
+        <p class="subtitle">Traza el número en el lienzo y comprueba tu escritura.</p>
+      </div>
+      <div class="header-actions">
+        <span class="stars-pill" id="stars-pill">★ <span id="stars-count">0</span> / 10</span>
+      </div>
+    </header>
+
+    <nav class="digit-nav" id="digit-nav" aria-label="Selector de números"></nav>
+
+    <main class="workspace">
+      <section class="card canvas-card">
+        <div class="card-header">
+          <span class="prompt-label">Dibuja el número <strong id="target-digit">0</strong></span>
+          <label class="toggle">
+            <input type="checkbox" id="guide-toggle" checked />
+            <span>Guía</span>
+          </label>
+        </div>
+
+        <div class="canvas-wrapper">
+          <div class="guide-overlay" id="guide-overlay" aria-hidden="true">0</div>
+          <canvas id="draw-canvas" width="280" height="280"></canvas>
+        </div>
+
+        <div class="button-row">
+          <button type="button" class="btn btn-secondary" id="clear-btn">Limpiar</button>
+          <button type="button" class="btn btn-primary" id="check-btn">Comprobar</button>
+          <button type="button" class="btn btn-secondary" id="next-btn">Siguiente →</button>
+        </div>
+      </section>
+
+      <section class="card feedback-card">
+        <div class="feedback-box" id="feedback-box">
+          <div class="feedback-icon" id="feedback-icon">✎</div>
+          <h2 class="feedback-title" id="feedback-title">Tu turno</h2>
+          <p class="feedback-msg" id="feedback-msg">
+            Sigue la guía o dibuja el número libremente y presiona <strong>Comprobar</strong>.
+          </p>
+        </div>
+
+        <div class="progress-footer">
+          <span id="progress-text">0 de 10 números completados</span>
+          <button type="button" class="link-btn" id="reset-progress-btn">Reiniciar progreso</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/education.js"></script>
+</body>
+</html>
